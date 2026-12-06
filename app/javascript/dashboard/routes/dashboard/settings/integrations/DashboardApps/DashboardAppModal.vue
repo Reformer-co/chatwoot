@@ -45,6 +45,7 @@ export default {
       app: {
         title: '',
         show_on_sidebar: false,
+        show_on_contact_panel: false,
         content: {
           type: 'frame',
           url: '',
@@ -62,11 +63,22 @@ export default {
       );
     },
   },
+  watch: {
+    // An app lives in one place: the main sidebar or the contact panel.
+    'app.show_on_sidebar'(isOn) {
+      if (isOn) this.app.show_on_contact_panel = false;
+    },
+    'app.show_on_contact_panel'(isOn) {
+      if (isOn) this.app.show_on_sidebar = false;
+    },
+  },
   mounted() {
     if (this.mode === 'UPDATE' && this.selectedAppData) {
       this.app.title = this.selectedAppData.title;
       this.app.content = this.selectedAppData.content[0];
       this.app.show_on_sidebar = this.selectedAppData.show_on_sidebar ?? false;
+      this.app.show_on_contact_panel =
+        this.selectedAppData.show_on_contact_panel ?? false;
     }
   },
   methods: {
@@ -75,6 +87,7 @@ export default {
       this.app = {
         title: '',
         show_on_sidebar: false,
+        show_on_contact_panel: false,
         content: { type: 'frame', url: '' },
       };
       this.$emit('close');
@@ -90,6 +103,7 @@ export default {
         const payload = {
           title: this.app.title,
           show_on_sidebar: this.app.show_on_sidebar,
+          show_on_contact_panel: this.app.show_on_contact_panel,
           content: [this.app.content],
         };
 
@@ -169,6 +183,25 @@ export default {
           </label>
           <ToggleSwitch id="show-on-sidebar" v-model="app.show_on_sidebar" />
         </div>
+        <div class="flex items-center w-full gap-3 py-2">
+          <label
+            class="text-sm text-n-slate-12 cursor-pointer"
+            for="show-on-contact-panel"
+          >
+            {{
+              $t(
+                'INTEGRATION_SETTINGS.DASHBOARD_APPS.FORM.SHOW_ON_CONTACT_PANEL_LABEL'
+              )
+            }}
+          </label>
+          <ToggleSwitch
+            id="show-on-contact-panel"
+            v-model="app.show_on_contact_panel"
+          />
+        </div>
+        <p class="mb-2 text-xs text-n-slate-11">
+          {{ $t('INTEGRATION_SETTINGS.DASHBOARD_APPS.FORM.PLACEMENT_HELP') }}
+        </p>
         <div class="flex flex-row justify-end w-full gap-2 px-0 py-2">
           <NextButton
             faded

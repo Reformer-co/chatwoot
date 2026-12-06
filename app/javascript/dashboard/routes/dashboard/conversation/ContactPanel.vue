@@ -13,6 +13,7 @@ import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 
 import AccordionItem from 'dashboard/components/Accordion/AccordionItem.vue';
 import ContactConversations from './ContactConversations.vue';
+import ContactPanelDashboardApps from './ContactPanelDashboardApps.vue';
 import ConversationAction from './ConversationAction.vue';
 import ConversationParticipant from './ConversationParticipant.vue';
 import ContactInfo from './contact/ContactInfo.vue';
@@ -197,6 +198,10 @@ onMounted(() => {
     />
     <GroupContactInfo v-if="showGroupInfo" :contact="contact" />
     <ContactInfo v-else :contact="contact" :channel-type="channelType" />
+    <ContactPanelDashboardApps
+      v-if="!showGroupInfo"
+      :current-chat="currentChat"
+    />
     <div class="px-2 pb-8 list-group">
       <Draggable
         :list="conversationSidebarItems"

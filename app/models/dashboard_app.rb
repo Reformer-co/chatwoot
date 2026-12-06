@@ -4,6 +4,7 @@
 #
 #  id              :bigint           not null, primary key
 #  content         :jsonb
+#  show_on_contact_panel :boolean    default(FALSE), not null
 #  show_on_sidebar :boolean          default(FALSE), not null
 #  title           :string           not null
 #  created_at      :datetime         not null
@@ -20,8 +21,14 @@ class DashboardApp < ApplicationRecord
   belongs_to :user
   belongs_to :account
   validate :validate_content
+  validate :validate_single_placement
 
   private
+
+  # The app is shown either in the main sidebar or in the conversation's contact panel, never both.
+  def validate_single_placement
+    errors.add(:show_on_contact_panel, :invalid) if show_on_sidebar && show_on_contact_panel
+  end
 
   def validate_content
     has_invalid_data = self[:content].blank? || !self[:content].is_a?(Array)

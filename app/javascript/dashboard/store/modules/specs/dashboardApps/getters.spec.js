@@ -52,4 +52,17 @@ describe('#getters', () => {
     expect(result[0].title).toEqual('Alpha App');
     expect(result[1].title).toEqual('Zebra App');
   });
+
+  it('getAppsOnContactPanel', () => {
+    const state = {
+      records: [
+        { id: 1, title: 'Zebra App', show_on_contact_panel: true },
+        { id: 2, title: 'Alpha App', show_on_contact_panel: true },
+        { id: 3, title: 'Beta App', show_on_sidebar: true },
+        { id: 4, title: 'Gamma App' },
+      ],
+    };
+    const result = getters.getAppsOnContactPanel(state);
+    expect(result.map(app => app.title)).toEqual(['Alpha App', 'Zebra App']);
+  });
 });

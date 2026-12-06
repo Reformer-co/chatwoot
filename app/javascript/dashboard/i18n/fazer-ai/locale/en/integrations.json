@@ -28,7 +28,9 @@
         "NOT_FOUND": "We couldn't find that dashboard app."
       },
       "FORM": {
-        "SHOW_ON_SIDEBAR_LABEL": "Show on sidebar"
+        "SHOW_ON_SIDEBAR_LABEL": "Show on sidebar",
+        "SHOW_ON_CONTACT_PANEL_LABEL": "Show in the contact panel",
+        "PLACEMENT_HELP": "Off: the app opens as a tab in the conversation. Sidebar: its own page in the main menu. Contact panel: a section in the right-hand column, next to the messages."
       }
     }
   }

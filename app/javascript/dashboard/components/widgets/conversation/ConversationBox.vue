@@ -40,7 +40,9 @@ export default {
       dashboardApps: 'dashboardApps/getRecords',
     }),
     conversationDashboardApps() {
-      return this.dashboardApps.filter(app => !app.show_on_sidebar);
+      return this.dashboardApps.filter(
+        app => !app.show_on_sidebar && !app.show_on_contact_panel
+      );
     },
     dashboardAppTabs() {
       return [

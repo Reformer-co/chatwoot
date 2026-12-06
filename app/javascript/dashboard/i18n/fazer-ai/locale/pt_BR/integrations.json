@@ -28,7 +28,9 @@
         "NOT_FOUND": "Não encontramos este aplicativo do painel."
       },
       "FORM": {
-        "SHOW_ON_SIDEBAR_LABEL": "Mostrar na barra lateral"
+        "SHOW_ON_SIDEBAR_LABEL": "Mostrar na barra lateral",
+        "SHOW_ON_CONTACT_PANEL_LABEL": "Mostrar no painel do contato",
+        "PLACEMENT_HELP": "Desligado: o app abre como aba da conversa. Barra lateral: página própria no menu principal. Painel do contato: uma seção na coluna da direita, ao lado das mensagens."
       }
     }
   }

@@ -18,6 +18,11 @@ export const getters = {
   getRecords(_state) {
     return _state.records;
   },
+  getAppsOnContactPanel(_state) {
+    return _state.records
+      .filter(record => record.show_on_contact_panel)
+      .sort((a, b) => a.title.localeCompare(b.title));
+  },
   getAppsOnSidebar(_state) {
     return _state.records
       .filter(record => record.show_on_sidebar)
