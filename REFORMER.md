@@ -37,7 +37,11 @@ Este fork (`Reformer-co/chatwoot`) segue as releases do [fazer-ai/chatwoot](http
 
 ## Workflows
 
-- Desligados pela configuração do Actions (`gh workflow disable`, sem mudar código): `publish_ee_docker`, `publish_foss_docker`, `publish_github_docker_beta`, `publish_codespace_image`. Os dois primeiros disparam com tag `v*` e tentariam o Docker Hub oficial. Os agendados já nascem desligados em fork.
+- Um fork nasce com o Actions sem nenhum workflow registrado. É preciso clicar uma vez em "I understand my workflows, go ahead and enable them" na aba Actions. Sem isso, o `gh workflow disable` não acha nada e a release não gera imagem.
+- Desligados pela configuração do Actions (`gh workflow disable`, sem mudar código):
+  - de publicação: `publish_ee_docker`, `publish_foss_docker`, `publish_github_docker_beta`, `publish_codespace_image`. Os dois primeiros disparam com tag `v*` e tentariam o Docker Hub oficial;
+  - agendados, que ficam ativos depois de habilitar o Actions: `lock`, `stale`, `nightly_installer`, `ghsa-linear-sync` e `fazer_ai_whatsapp_contract` (que também roda em PR, mas só quando muda o contrato de sessão do WhatsApp);
+  - `deploy_check`: roda em todo PR, espera um review app no Heroku do Chatwoot oficial e sempre falha aqui.
 - Ficam ligados: os de PR (`enterprise_parity`, `run_mfa_spec`, `fazer_ai_i18n` etc.), o `frontend-fe` e o `run_foss_spec`, que rodam no push de tag.
 - **Specs do backend:** o `run_foss_spec` não roda em PR. Antes de mesclar um PR nosso, roda `gh workflow run run_foss_spec.yml --repo Reformer-co/chatwoot --ref <branch> -f base=reformer/main`. Num sync, roda também com `-f full=true`. O resultado verde é condição para o merge.
 
