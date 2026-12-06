@@ -1,0 +1,48 @@
+# Reformer & Co. no fork do Chatwoot
+
+Este fork (`Reformer-co/chatwoot`) segue as releases do [fazer-ai/chatwoot](https://github.com/fazer-ai/chatwoot) e acrescenta poucas mudanças nossas por cima. Este arquivo explica como o fork é organizado e publicado.
+
+## Trunk
+
+- As nossas mudanças ficam em **`reformer/main`**, que é a **branch padrão** do fork. As branches de feature seguem o padrão `reformer/<tema>`, saem de `reformer/main` e voltam para ela por PR.
+- O `main` do fork é um espelho do `fazer-ai/main`, sem ninguém mexer, e **nada depende dele**. O `main` do fazer.ai tem código que ainda não virou release, então o trunk nunca recebe esse `main`.
+- `gh` no clone: sempre `--repo Reformer-co/chatwoot`, porque o fork tem pai e avô.
+
+## Sync com o fazer.ai
+
+- **Sob demanda**: só quando decidimos subir a versão do fazer.ai em produção. Não existe cadência fixa.
+- O trunk recebe **uma tag** do fazer.ai (`vX.Y.Z-fazer-ai.N`), nunca uma branch deles.
+- Um PR `chore/merge-fazer-ai-<tag>` → `reformer/main` entra com **`--merge`, nunca squash nem cherry-pick**. Squash quebra a ancestralidade, e o sync seguinte devolve o diff inteiro como conflito. Depois do merge, `git rev-list --count reformer/main..<tag>` tem que dar `0`.
+- Nos conflitos, `enterprise/` e `spec/enterprise/` ficam sempre com o lado do fazer.ai.
+
+## Versão
+
+- Formato: **`v<versão do Chatwoot>-fazer-ai.<N do fazer.ai>-reformer.<M>`**. Exemplo: `v4.20.2-fazer-ai.154-reformer.1`.
+- `M` **recomeça a cada tag do fazer.ai**. A ordem sai lendo primeiro a base, depois o `M`.
+- **`-reformer.0`** é a base sem nenhuma mudança nossa. A primeira é `v4.20.2-fazer-ai.154-reformer.0`.
+
+## Cortar uma versão
+
+1. O que vai sair já está mesclado em `reformer/main`.
+2. `gh release create v…-reformer.M --repo Reformer-co/chatwoot --target reformer/main`, como **release normal**. Pre-release não serve, porque só a release normal dispara o `publish_github_docker`.
+3. As notas da release são públicas: só o que mudou, nada privado.
+4. O `:latest` passa a apontar para a versão nova. **Quem usa a imagem fixa a tag exata, nunca o `:latest`.**
+
+## Imagem
+
+- **`ghcr.io/reformer-co/chatwoot:<tag>`**, publicada pelo `publish_github_docker.yml` do fazer.ai no **GitHub Actions do fork**: runner padrão, grátis em repo público, uns 15–24 min, `amd64` + `arm64`, só com `GITHUB_TOKEN`.
+- **Uma diferença nossa no workflow**: o nome da imagem vem de `github.repository` convertido para **minúsculas**, calculado uma vez e usado em todo o arquivo. Não fixamos `reformer-co`. A Docker rejeita `Reformer-co`.
+- O pacote é **privado**. Para puxar, é preciso `docker login ghcr.io` com uma credencial `read:packages`.
+- Não existe build local nem push manual.
+
+## Workflows
+
+- Desligados pela configuração do Actions (`gh workflow disable`, sem mudar código): `publish_ee_docker`, `publish_foss_docker`, `publish_github_docker_beta`, `publish_codespace_image`. Os dois primeiros disparam com tag `v*` e tentariam o Docker Hub oficial. Os agendados já nascem desligados em fork.
+- Ficam ligados: os de PR (`enterprise_parity`, `run_mfa_spec`, `fazer_ai_i18n` etc.), o `frontend-fe` e o `run_foss_spec`, que rodam no push de tag.
+- **Specs do backend:** o `run_foss_spec` não roda em PR. Antes de mesclar um PR nosso, roda `gh workflow run run_foss_spec.yml --repo Reformer-co/chatwoot --ref <branch> -f base=reformer/main`. Num sync, roda também com `-f full=true`. O resultado verde é condição para o merge.
+
+## `enterprise/`
+
+- A imagem já cumpre a regra sem trabalho extra: o Dockerfile compila com a árvore oficial e a descarta, e o workflow de publicação **não usa cache**.
+- **Nenhum commit nosso toca em `enterprise/` nem em `spec/enterprise/`.** O `enterprise_parity` roda em todo PR, inclusive nos PRs para `reformer/main`.
+- Se um dia entrar cache de build num registro, ele usa só `mode=min`, nunca `mode=max`.
