@@ -1,5 +1,4 @@
 <script setup>
-import { computed } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import AccordionItem from 'dashboard/components/Accordion/AccordionItem.vue';
@@ -16,8 +15,7 @@ defineProps({
 // contact panel frames start far from them to keep every id unique on the page.
 const CONTACT_PANEL_POSITION_OFFSET = 1000;
 
-const dashboardApps = useMapGetter('dashboardApps/getAppsOnContactPanel');
-const apps = computed(() => dashboardApps.value);
+const apps = useMapGetter('dashboardApps/getAppsOnContactPanel');
 
 const { isContactSidebarItemOpen, toggleSidebarUIState } = useUISettings();
 
