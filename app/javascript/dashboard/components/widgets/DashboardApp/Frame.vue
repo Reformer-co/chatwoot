@@ -3,6 +3,12 @@ import LoadingState from 'dashboard/components/widgets/LoadingState.vue';
 
 const FETCH_INFO_MESSAGE = 'chatwoot-dashboard-app:fetch-info';
 const APP_CONTEXT_EVENT = 'appContext';
+// Reformer: an app can report its content height so the frame grows with it
+// (`autoHeight`), leaving a single scroll in the contact panel.
+const RESIZE_EVENT = 'chatwoot-dashboard-app:resize';
+const DEFAULT_AUTO_HEIGHT = '40rem';
+const MIN_AUTO_HEIGHT = 120;
+const MAX_AUTO_HEIGHT = 10000;
 const DARK_THEME = 'dark';
 const LIGHT_THEME = 'light';
 
@@ -30,6 +36,10 @@ export default {
       type: Number,
       required: true,
     },
+    autoHeight: {
+      type: Boolean,
+      default: false,
+    },
   },
   data() {
     return {
@@ -37,6 +47,7 @@ export default {
       iframeLoading: true,
       currentTheme: getCurrentTheme(),
       themeObserver: null,
+      frameHeights: {},
     };
   },
   computed: {
@@ -86,14 +97,41 @@ export default {
   },
   methods: {
     triggerEvent(event) {
+      if (event.data?.event === RESIZE_EVENT) {
+        this.onResize(event);
+        return;
+      }
       if (!this.isVisible) return;
       if (event.data !== FETCH_INFO_MESSAGE) return;
 
-      const frameIndex = this.config.findIndex((_, index) => {
-        const frameElement = document.getElementById(this.getFrameId(index));
-        return frameElement?.contentWindow === event.source;
-      });
+      const frameIndex = this.findFrameIndex(event.source);
       if (frameIndex >= 0) this.sendContext(frameIndex);
+    },
+    findFrameIndex(source) {
+      return this.config.findIndex((_, index) => {
+        const frameElement = document.getElementById(this.getFrameId(index));
+        return frameElement?.contentWindow === source;
+      });
+    },
+    onResize(event) {
+      if (!this.autoHeight) return;
+      const height = Number(event.data.height);
+      if (!Number.isFinite(height)) return;
+
+      const frameIndex = this.findFrameIndex(event.source);
+      if (frameIndex < 0) return;
+      this.frameHeights = {
+        ...this.frameHeights,
+        [frameIndex]: Math.min(
+          Math.max(Math.ceil(height), MIN_AUTO_HEIGHT),
+          MAX_AUTO_HEIGHT
+        ),
+      };
+    },
+    frameStyle(index) {
+      if (!this.autoHeight) return undefined;
+      const height = this.frameHeights[index];
+      return { height: height ? `${height}px` : DEFAULT_AUTO_HEIGHT };
     },
     onThemeChange() {
       const theme = getCurrentTheme();
@@ -127,11 +165,16 @@ export default {
 
 <!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
-  <div v-if="hasOpenedAtleastOnce" class="dashboard-app--container">
+  <div
+    v-if="hasOpenedAtleastOnce"
+    class="dashboard-app--container"
+    :class="{ 'dashboard-app--auto-height': autoHeight }"
+  >
     <div
       v-for="(configItem, index) in config"
       :key="index"
       class="dashboard-app--list"
+      :style="frameStyle(index)"
     >
       <LoadingState
         v-if="iframeLoading"
@@ -158,6 +201,10 @@ export default {
 
 .dashboard-app--list iframe {
   border: 0;
+}
+
+.dashboard-app--auto-height {
+  height: auto;
 }
 .dashboard-app_loading-container {
   display: flex;

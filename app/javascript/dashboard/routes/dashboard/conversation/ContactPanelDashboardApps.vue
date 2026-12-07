@@ -35,10 +35,11 @@ const isOpen = app => !isContactSidebarItemOpen(collapsedKey(app));
       compact
       @toggle="toggleSidebarUIState(collapsedKey(app))"
     >
-      <div class="h-[40rem] overflow-hidden rounded-b-lg">
+      <div class="overflow-hidden rounded-b-lg">
         <DashboardAppFrame
           :key="`${currentChat.id}-${app.id}`"
           is-visible
+          auto-height
           :config="app.content"
           :position="CONTACT_PANEL_POSITION_OFFSET + app.id"
           :current-chat="currentChat"

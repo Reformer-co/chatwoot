@@ -163,4 +163,69 @@ describe('DashboardAppFrame', () => {
     expect(firstFrameWindow.postMessage).not.toHaveBeenCalled();
     expect(secondFrameWindow.postMessage).toHaveBeenCalledOnce();
   });
+
+  describe('auto height', () => {
+    const mountWithAutoHeight = async (autoHeight = true) => {
+      wrapper.unmount();
+      wrapper = shallowMount(Frame, {
+        attachTo: document.body,
+        props: {
+          config: [{ type: 'frame', url: 'https://example.com' }],
+          currentChat: { id: 1, meta: { sender: { id: 2 } } },
+          isVisible: true,
+          position: 0,
+          autoHeight,
+        },
+        global: { plugins: [store] },
+      });
+      const frameWindow = { postMessage: vi.fn() };
+      Object.defineProperty(wrapper.find('iframe').element, 'contentWindow', {
+        value: frameWindow,
+      });
+      return frameWindow;
+    };
+    const resize = (source, height) =>
+      wrapper.vm.triggerEvent({
+        data: { event: 'chatwoot-dashboard-app:resize', height },
+        source,
+      });
+    const listHeight = () =>
+      wrapper.find('.dashboard-app--list').element.style.height;
+
+    it('starts at the old fixed height until the app reports its own', async () => {
+      await mountWithAutoHeight();
+      expect(listHeight()).toBe('40rem');
+    });
+
+    it('sizes the frame to the height the app reports', async () => {
+      const frameWindow = await mountWithAutoHeight();
+      resize(frameWindow, 812.4);
+      await nextTick();
+      expect(listHeight()).toBe('813px');
+    });
+
+    it('clamps the reported height', async () => {
+      const frameWindow = await mountWithAutoHeight();
+      resize(frameWindow, 10);
+      await nextTick();
+      expect(listHeight()).toBe('120px');
+      resize(frameWindow, 99999);
+      await nextTick();
+      expect(listHeight()).toBe('10000px');
+    });
+
+    it('ignores heights from windows that are not its frames', async () => {
+      await mountWithAutoHeight();
+      resize({ postMessage: vi.fn() }, 500);
+      await nextTick();
+      expect(listHeight()).toBe('40rem');
+    });
+
+    it('keeps the full height when auto height is off', async () => {
+      const frameWindow = await mountWithAutoHeight(false);
+      resize(frameWindow, 500);
+      await nextTick();
+      expect(listHeight()).toBe('');
+    });
+  });
 });
