@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_25_100456) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
   create_schema "whatsapp_connector"
 
   # These extensions should be enabled to support this database
@@ -1297,6 +1297,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_25_100456) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "show_on_sidebar", default: false, null: false
+    t.boolean "show_on_contact_panel", default: false, null: false
     t.index ["account_id"], name: "index_dashboard_apps_on_account_id"
     t.index ["user_id"], name: "index_dashboard_apps_on_user_id"
   end

@@ -38,9 +38,12 @@ export default {
     ...mapGetters({
       currentChat: 'getSelectedChat',
       dashboardApps: 'dashboardApps/getRecords',
+      getAppsOnConversationTabs: 'dashboardApps/getAppsOnConversationTabs',
     }),
     conversationDashboardApps() {
-      return this.dashboardApps.filter(app => !app.show_on_sidebar);
+      return this.getAppsOnConversationTabs(
+        this.currentChat.group_type === 'group'
+      );
     },
     dashboardAppTabs() {
       return [

@@ -18,6 +18,20 @@ export const getters = {
   getRecords(_state) {
     return _state.records;
   },
+  getAppsOnContactPanel(_state) {
+    return _state.records
+      .filter(record => record.show_on_contact_panel)
+      .sort((a, b) => a.title.localeCompare(b.title));
+  },
+  // The contact panel is not mounted on group conversations, so there the apps
+  // placed on it stay available as conversation tabs.
+  getAppsOnConversationTabs: _state => isGroupConversation => {
+    return _state.records.filter(
+      record =>
+        !record.show_on_sidebar &&
+        (isGroupConversation || !record.show_on_contact_panel)
+    );
+  },
   getAppsOnSidebar(_state) {
     return _state.records
       .filter(record => record.show_on_sidebar)

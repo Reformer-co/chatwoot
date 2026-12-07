@@ -100,6 +100,25 @@ RSpec.describe 'DashboardAppsController', type: :request do
         expect(json_response['show_on_sidebar']).to be true
       end
 
+      it 'creates the dashboard app with show_on_contact_panel' do
+        post "/api/v1/accounts/#{account.id}/dashboard_apps", headers: user.create_new_auth_token,
+                                                              params: { dashboard_app: payload[:dashboard_app].merge(show_on_contact_panel: true) }
+
+        expect(response).to have_http_status(:success)
+        expect(response.parsed_body['show_on_contact_panel']).to be true
+        expect(DashboardApp.last.show_on_contact_panel).to be true
+      end
+
+      it 'does not create the dashboard app with both show_on_sidebar and show_on_contact_panel' do
+        expect do
+          post "/api/v1/accounts/#{account.id}/dashboard_apps",
+               headers: user.create_new_auth_token,
+               params: { dashboard_app: payload_with_sidebar[:dashboard_app].merge(show_on_contact_panel: true) }
+        end.not_to change(DashboardApp, :count)
+
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+
       it 'creates the dashboard app even if the URL does not have SSL' do
         expect do
           post "/api/v1/accounts/#{account.id}/dashboard_apps", headers: user.create_new_auth_token,
@@ -198,6 +217,28 @@ RSpec.describe 'DashboardAppsController', type: :request do
 
         expect(response).to have_http_status(:success)
         expect(dashboard_app.reload.show_on_sidebar).to be true
+      end
+
+      it 'updates the show_on_contact_panel attribute' do
+        patch "/api/v1/accounts/#{account.id}/dashboard_apps/#{dashboard_app.id}",
+              headers: user.create_new_auth_token,
+              params: { dashboard_app: { show_on_contact_panel: true } },
+              as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(dashboard_app.reload.show_on_contact_panel).to be true
+      end
+
+      it 'does not enable show_on_contact_panel on an app that is already on the sidebar' do
+        dashboard_app.update!(show_on_sidebar: true)
+
+        patch "/api/v1/accounts/#{account.id}/dashboard_apps/#{dashboard_app.id}",
+              headers: user.create_new_auth_token,
+              params: { dashboard_app: { show_on_contact_panel: true } },
+              as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(dashboard_app.reload.show_on_contact_panel).to be false
       end
     end
 

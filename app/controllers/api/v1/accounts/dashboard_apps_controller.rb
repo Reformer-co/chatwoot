@@ -36,6 +36,7 @@ class Api::V1::Accounts::DashboardAppsController < Api::V1::Accounts::BaseContro
     params.require(:dashboard_app).permit(
       :title,
       :show_on_sidebar,
+      :show_on_contact_panel,
       content: [:url, :type]
     )
   end

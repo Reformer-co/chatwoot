@@ -28,7 +28,9 @@
         "NOT_FOUND": "No hemos encontrado esa aplicación de panel."
       },
       "FORM": {
-        "SHOW_ON_SIDEBAR_LABEL": "Mostrar en la barra lateral"
+        "SHOW_ON_SIDEBAR_LABEL": "Mostrar en la barra lateral",
+        "SHOW_ON_CONTACT_PANEL_LABEL": "Mostrar en el panel del contacto",
+        "PLACEMENT_HELP": "Apagado: la app se abre como pestaña de la conversación. Barra lateral: página propia en el menú principal. Panel del contacto: una sección en la columna de la derecha, junto a los mensajes."
       }
     }
   }
