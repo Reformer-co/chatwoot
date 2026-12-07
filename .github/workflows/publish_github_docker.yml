@@ -9,11 +9,21 @@ on:
     types: [released]
   workflow_dispatch:
 
-env:
-  GITHUB_REPO: ghcr.io/${{ github.repository }}
-
 jobs:
+  # The registry rejects uppercase in image names, and `github.repository` keeps the owner's
+  # case. Expressions have no lowercase function, so the name is computed once here and every
+  # other job reads it from this output.
+  image:
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.name.outputs.name }}
+    steps:
+      - name: Lowercase image name
+        id: name
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: image
     strategy:
       fail-fast: false
       matrix:
@@ -25,6 +35,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       GIT_REF: ${{ github.event.release.tag_name || github.ref_name }}
+      GITHUB_REPO: ${{ needs.image.outputs.name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -93,6 +104,7 @@ jobs:
   merge:
     runs-on: ubuntu-latest
     needs:
+      - image
       - build
     steps:
       - name: Download digests
@@ -116,18 +128,19 @@ jobs:
         working-directory: ${{ runner.temp }}/digests
         env:
           GIT_REF: ${{ github.event.release.tag_name || github.ref_name }}
+          REPO: ${{ needs.image.outputs.name }}
         run: |
           SANITIZED_REF=$(echo "$GIT_REF" | sed 's/\//-/g')
           docker buildx imagetools create \
-            -t ghcr.io/${{ github.repository }}:${SANITIZED_REF} \
-            -t ghcr.io/${{ github.repository }}:latest \
-            $(printf 'ghcr.io/${{ github.repository }}@sha256:%s ' *)
+            -t ${REPO}:${SANITIZED_REF} \
+            -t ${REPO}:latest \
+            $(printf "${REPO}@sha256:%s " *)
 
       - name: Inspect image
         env:
           GIT_REF: ${{ github.event.release.tag_name || github.ref_name }}
+          REPO: ${{ needs.image.outputs.name }}
         run: |
           SANITIZED_REF=$(echo "$GIT_REF" | sed 's/\//-/g')
-          REPO="ghcr.io/${{ github.repository }}"
           docker buildx imagetools inspect ${REPO}:${SANITIZED_REF}
           docker buildx imagetools inspect ${REPO}:latest
