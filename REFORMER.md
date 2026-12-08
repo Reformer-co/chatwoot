@@ -45,6 +45,13 @@ Este fork (`Reformer-co/chatwoot`) segue as releases do [fazer-ai/chatwoot](http
 - Ficam ligados: os de PR (`enterprise_parity`, `run_mfa_spec`, `fazer_ai_i18n` etc.), o `frontend-fe` e o `run_foss_spec`, que rodam no push de tag.
 - **Specs do backend:** o `run_foss_spec` não roda em PR. Antes de mesclar um PR nosso, roda `gh workflow run run_foss_spec.yml --repo Reformer-co/chatwoot --ref <branch> -f base=reformer/main`. Num sync, roda também com `-f full=true`. O resultado verde é condição para o merge.
 
+## Conector do WhatsApp
+
+- Em 2026-12-07 o WhatsApp passou a recusar o conector 1.2.0 do fazer.ai com `Client outdated (405)`: o whatsmeow dele se apresenta como a versão web `2.3000.1045649367`. Nenhuma release do fazer.ai trazia conector mais novo.
+- Por isso o `docker/Dockerfile` **compila o conector** no estágio `whatsapp-connector`, em vez de copiar a imagem `ghcr.io/fazer-ai/whatsapp-connector:1.2.0`. É o mesmo código da tag `v1.2.0`, só com o número da versão web trocado pelo do whatsmeow atual (`WA_VERSION_TO`). O conector se identifica no log como `1.2.0-reformer.wa<versão>`.
+- **Quando sair:** assim que o fazer.ai fixar no Dockerfile dele um conector maior que 1.2.0. O sync vai conflitar nesse estágio. Resolve-se ficando com a linha `FROM ghcr.io/fazer-ai/whatsapp-connector:<nova>` deles e apagando esta seção.
+- **Se o 405 voltar antes disso:** subir `WA_VERSION_TO` para o `waVersion` do `store/clientpayload.go` do whatsmeow mais recente e cortar uma versão nova.
+
 ## `enterprise/`
 
 - A imagem já cumpre a regra sem trabalho extra: o Dockerfile compila com a árvore oficial e a descarta, e o workflow de publicação **não usa cache**.

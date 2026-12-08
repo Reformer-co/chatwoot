@@ -1,8 +1,39 @@
 # pre-build stage
 FROM node:24.22.1-alpine as node
 # The WhatsApp connector Sidekiq runs unless WHATSAPP_CONNECTOR_ENABLED=false (see
-# docker/entrypoints/helpers/whatsapp_connector.rb). Pinned, and moved by Dependabot.
-FROM ghcr.io/fazer-ai/whatsapp-connector:1.2.0 AS whatsapp-connector
+# docker/entrypoints/helpers/whatsapp_connector.rb).
+#
+# Reformer & Co.: built here instead of taken from ghcr.io/fazer-ai/whatsapp-connector:1.2.0
+# (see REFORMER.md, "Conector do WhatsApp"). Since 2026-12-07 WhatsApp refuses that build
+# with "Client outdated (405)": its whatsmeow announces web version 2.3000.1045649367. This is
+# the same v1.2.0 source with only that number raised to the one current whatsmeow sends.
+# Remove the stage and go back to the published image as soon as fazer.ai pins a connector
+# newer than 1.2.0, which is where a sync with fazer.ai conflicts on purpose.
+#
+# Built on the build machine's own platform and cross-compiled, so the arm64 image does
+# not compile Go under emulation.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS whatsapp-connector
+ARG TARGETOS
+ARG TARGETARCH
+ARG WHATSAPP_CONNECTOR_REF=v1.2.0
+ARG WA_VERSION_FROM=1045649367
+ARG WA_VERSION_TO=1054751086
+RUN apk add --no-cache git \
+  && git clone --depth 1 --branch "$WHATSAPP_CONNECTOR_REF" https://github.com/fazer-ai/whatsapp-connector /src
+WORKDIR /src
+# whatsmeow comes from the module cache, pinned by the connector's go.sum, and is vendored
+# next to meowcaller with the one-number change; the build fails if that line is not there.
+RUN go mod download go.mau.fi/whatsmeow \
+  && cp -r "$(go list -m -f '{{.Dir}}' go.mau.fi/whatsmeow)" third_party/whatsmeow \
+  && chmod -R u+w third_party/whatsmeow \
+  && sed -i "s/WAVersionContainer{2, 3000, $WA_VERSION_FROM}/WAVersionContainer{2, 3000, $WA_VERSION_TO}/" \
+       third_party/whatsmeow/store/clientpayload.go \
+  && grep -q "WAVersionContainer{2, 3000, $WA_VERSION_TO}" third_party/whatsmeow/store/clientpayload.go \
+  && go mod edit -replace go.mau.fi/whatsmeow=./third_party/whatsmeow \
+  && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build \
+       -trimpath \
+       -ldflags "-s -w -X github.com/fazer-ai/whatsapp-connector/internal/app.Version=${WHATSAPP_CONNECTOR_REF#v}-reformer.wa${WA_VERSION_TO}" \
+       -o /connector ./cmd/connector
 # The official enterprise/ for VERSION_CW, and the hash of its tree. The image never ships
 # that tree: the hash is what docker/entrypoints/helpers/enterprise.sh checks the copy it
 # downloads at boot against, and the tree itself only feeds the asset build below.
