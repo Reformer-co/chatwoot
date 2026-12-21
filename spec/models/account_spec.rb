@@ -189,7 +189,9 @@ RSpec.describe Account do
         feature_copilot_workflows: 1 << 14,
         feature_shopify_custom_apps: 1 << 15,
         feature_captain_mcp_servers: 1 << 16,
-        feature_last_message_sort: 1 << 17
+        feature_last_message_sort: 1 << 17,
+        feature_article_version_history: 1 << 18,
+        feature_captain_agent_reply_draft: 1 << 19
       )
       expect(described_class.flag_mapping['feature_flags_ext_1'][:feature_whatsapp_manual_transfer]).to eq(1)
       expect(described_class.flag_mapping['feature_flags_ext_1'][:feature_data_import]).to eq(2)
@@ -625,6 +627,38 @@ RSpec.describe Account do
 
       expect(account).not_to be_valid
       expect(account.errors[:brand_logo_email]).to include('is larger than 2 MB')
+    end
+
+    it 'accepts a fresh upload passed as a signed blob id' do
+      account.brand_logo_email = get_blob_for('spec/assets/avatar.png', 'image/png').signed_id
+
+      expect(account).to be_valid
+    end
+
+    it 'accepts its own logo sent back as a signed blob id' do
+      attach(Rails.root.join('spec/assets/avatar.png').open, 'avatar.png', 'image/png')
+      account.save!
+
+      account.reload.brand_logo_email = account.brand_logo_email.blob.signed_id
+
+      expect(account).to be_valid
+    end
+
+    it 'accepts a logo taken from its own message sent back by signed id' do
+      message = create(:message, :with_attachment, account: account)
+      signed_id = message.attachments.first.file.blob.signed_id
+      account.update!(brand_logo_email: signed_id)
+
+      account.reload.brand_logo_email = signed_id
+
+      expect(account).to be_valid
+    end
+
+    it 'refuses a blob attached in another account' do
+      account.brand_logo_email = create(:message, :with_attachment).attachments.first.file.blob.signed_id
+
+      expect(account).not_to be_valid
+      expect(account.errors[:brand_logo_email]).to be_present
     end
   end
 
