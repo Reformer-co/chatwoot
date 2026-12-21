@@ -157,6 +157,7 @@ Rails.application.routes.draw do
           resource :saml_settings, only: [:show, :create, :update, :destroy] do
             post :refresh
           end
+          resource :billing_trial, only: [:create]
           resources :agent_bots, only: [:index, :create, :show, :update, :destroy] do
             delete :avatar, on: :member
             post :reset_access_token, on: :member
@@ -230,6 +231,9 @@ Rails.application.routes.draw do
               resources :scheduled_messages, only: [:index, :create, :update, :destroy]
               resources :recurring_scheduled_messages, only: [:index, :create, :update, :destroy]
               resource :contact_info_request, only: [:show, :create]
+              resource :group_replicas, only: [:show] do
+                post :seen
+              end
               resources :assignments, only: [:create]
               resources :labels, only: [:create, :index]
               resource :participants, only: [:show, :create, :update, :destroy]
@@ -360,6 +364,7 @@ Rails.application.routes.draw do
               resource :group_admin, only: [:update], controller: 'group_admin' do
                 post :leave, on: :member
               end
+              resources :group_inboxes, only: [:index]
               resources :labels, only: [:create, :index]
               resources :notes
               get :attachments, to: 'attachments#index'
@@ -367,6 +372,8 @@ Rails.application.routes.draw do
             end
           end
           resources :data_exports, only: [:index, :show, :create] do
+            post :preview, on: :collection
+            post :retry, on: :member
             member do
               get :download
               post :rerun
@@ -422,12 +429,18 @@ Rails.application.routes.draw do
           resources :custom_filters, only: [:index, :show, :create, :update, :destroy]
           resource :branded_email_layout, only: [:show, :update]
           resources :inboxes, only: [:index, :show, :create, :update, :destroy] do
+            get :provider_connections, on: :collection, to: 'inboxes/provider_connections#index'
             get :assignable_agents, on: :member
             get :campaigns, on: :member
             get :agent_bot, on: :member
             get :message_templates, on: :member
             post :set_agent_bot, on: :member
             resources :agent_bot_observers, only: [:index, :create, :destroy], module: :inboxes
+            resources :whatsapp_groups, only: [:index, :show, :update], module: :inboxes do
+              post :disable_everywhere, on: :member
+              post :bulk, on: :collection
+              get :bulk, on: :collection, action: :bulk_status
+            end
             post :setup_channel_provider, on: :member
             post :request_pairing_code, on: :member
             post :import_whatsapp_session, on: :member
@@ -554,6 +567,7 @@ Rails.application.routes.draw do
             resource :slack, only: [:create, :update, :destroy], controller: 'slack' do
               member do
                 get :list_all_channels
+                post :auth
               end
             end
             resource :dyte, controller: 'dyte', only: [] do
@@ -611,6 +625,9 @@ Rails.application.routes.draw do
             resources :articles do
               post :reorder, on: :collection
               get :preview_token, on: :member
+              resources :versions, only: [:index, :show], controller: 'articles/versions' do
+                post :restore, on: :member
+              end
             end
           end
 
@@ -718,7 +735,6 @@ Rails.application.routes.draw do
               get :outgoing_messages_count
             end
           end
-          resource :year_in_review, only: [:show]
           resources :live_reports, only: [] do
             collection do
               get :conversation_metrics
@@ -810,9 +826,10 @@ Rails.application.routes.draw do
 
   get 'hc/:slug', to: 'public/api/v1/portals#show'
   get 'hc/:slug/sitemap.xml', to: 'public/api/v1/portals#sitemap'
+  post 'hc/:slug/unlock', to: 'public/api/v1/portals/access#create', as: :public_portal_unlock
   get 'hc/:slug/:locale', to: 'public/api/v1/portals#show', as: :public_portal_locale
   get 'hc/:slug/:locale/search', to: 'public/api/v1/portals/search#index', as: :portal_search
-  get 'hc/:slug/:locale/articles', to: 'public/api/v1/portals/articles#index'
+  get 'hc/:slug/:locale/articles', to: 'public/api/v1/portals/articles#index', as: :public_portal_articles
   get 'hc/:slug/:locale/categories', to: 'public/api/v1/portals/categories#index'
   get 'hc/:slug/:locale/categories/:category_slug', to: 'public/api/v1/portals/categories#show', as: :public_portal_category
   get 'hc/:slug/:locale/categories/:category_slug/articles', to: 'public/api/v1/portals/articles#index'

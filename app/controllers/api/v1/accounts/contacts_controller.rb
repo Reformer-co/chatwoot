@@ -1,5 +1,6 @@
 class Api::V1::Accounts::ContactsController < Api::V1::Accounts::BaseController # rubocop:disable Metrics/ClassLength
   include GroupChannelResolver
+  include DataExportCapacity
   wrap_parameters format: []
 
   include Sift
@@ -49,7 +50,7 @@ class Api::V1::Accounts::ContactsController < Api::V1::Accounts::BaseController 
   def export
     DataExports::CreationService.new(account: Current.account, initiated_by: Current.user, options: request.POST.merge(request.GET)).perform
     head :ok, message: I18n.t('errors.contacts.export.success')
-  rescue ArgumentError => e
+  rescue DataExports::InvalidOptions => e
     render json: { error: e.message }, status: :unprocessable_entity
   end
 
@@ -93,9 +94,16 @@ class Api::V1::Accounts::ContactsController < Api::V1::Accounts::BaseController 
     authorize @contact, :sync_group?
     raise ActionController::BadRequest, I18n.t('contacts.sync_group.not_a_group') if @contact.group_type_individual?
     raise ActionController::BadRequest, I18n.t('contacts.sync_group.no_identifier') if @contact.identifier.blank?
+    # Only a group that is kept is synced (Whatsapp::Groups::Admission), and a person's request
+    # runs through the inbox they named, whose number is in the group, or not at all.
+    raise ActionController::BadRequest, I18n.t('contacts.sync_group.not_shown_here') unless filed_through?(channel)
 
     Contacts::SyncGroupJob.perform_later(@contact, channel: channel)
     head :accepted
+  end
+
+  def filed_through?(channel)
+    channel.present? && Whatsapp::Groups::Admission.sync_row(@contact, channel.inbox).present?
   end
 
   def create
@@ -188,7 +196,8 @@ class Api::V1::Accounts::ContactsController < Api::V1::Accounts::BaseController 
       contact: @contact,
       inbox: inbox,
       source_id: params[:source_id],
-      validate_whatsapp_phone: true
+      validate_whatsapp_phone: true,
+      from_api: true
     ).perform
   end
 

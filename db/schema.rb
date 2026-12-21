@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_14_130124) do
   create_schema "whatsapp_connector"
 
   # These extensions should be enabled to support this database
@@ -222,6 +222,18 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["embedding"], name: "index_article_embeddings_on_embedding", using: :ivfflat
+  end
+
+  create_table "article_versions", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "article_id", null: false
+    t.bigint "user_id"
+    t.string "title"
+    t.text "content"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_article_versions_on_account_id"
+    t.index ["article_id", "created_at"], name: "index_article_versions_on_article_id_and_created_at"
   end
 
   create_table "articles", force: :cascade do |t|
@@ -442,6 +454,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.text "content"
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
+    t.integer "visibility", default: 0, null: false
+    t.bigint "created_by_id"
   end
 
   create_table "captain_assistant_responses", force: :cascade do |t|
@@ -854,6 +868,16 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.index ["name", "account_id"], name: "index_companies_on_name_and_account_id"
   end
 
+  create_table "contact_identity_signing_keys", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.string "secret", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_contact_identity_signing_keys_on_account_id"
+    t.index ["inbox_id"], name: "index_contact_identity_signing_keys_on_inbox_id"
+  end
+
   create_table "contact_inboxes", force: :cascade do |t|
     t.bigint "contact_id"
     t.bigint "inbox_id"
@@ -864,6 +888,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.string "pubsub_token"
     t.datetime "group_left_at"
     t.datetime "whatsapp_missing_checked_at"
+    t.datetime "group_last_activity_at"
+    t.datetime "group_filed_since"
+    t.datetime "group_hidden_at"
+    t.boolean "group_enabled", default: false, null: false
     t.index ["contact_id"], name: "index_contact_inboxes_on_contact_id"
     t.index ["contact_id", "inbox_id"], name: "index_contact_inboxes_on_contact_id_and_inbox_id"
     t.index ["inbox_id", "source_id"], name: "index_contact_inboxes_on_inbox_id_and_source_id", unique: true
@@ -891,6 +919,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.boolean "blocked", default: false, null: false
     t.bigint "company_id"
     t.integer "group_type", default: 0, null: false
+    t.jsonb "verified_attributes", default: {}, null: false
     t.index "lower((email)::text), account_id", name: "index_contacts_on_lower_email_account_id"
     t.index ["account_id", "contact_type"], name: "index_contacts_on_account_id_and_contact_type"
     t.index ["account_id", "email", "phone_number", "identifier"], name: "index_contacts_on_nonempty_fields", where: "(((email)::text <> ''::text) OR ((phone_number)::text <> ''::text) OR ((identifier)::text <> ''::text))"
@@ -1302,6 +1331,20 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.index ["user_id"], name: "index_dashboard_apps_on_user_id"
   end
 
+  create_table "data_export_batches", force: :cascade do |t|
+    t.bigint "data_export_id", null: false
+    t.string "run_id", null: false
+    t.integer "group_position", null: false
+    t.integer "page_position", null: false
+    t.bigint "conversation_ids", array: true
+    t.jsonb "start_cursor"
+    t.string "storage_prefix"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["data_export_id", "run_id", "group_position", "page_position"], name: "index_data_export_batches_on_run_and_position", unique: true
+  end
+
   create_table "data_exports", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "initiated_by_id"
@@ -1319,6 +1362,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.datetime "artifacts_expired_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["account_id", "id"], name: "index_active_data_exports_on_account_and_id", where: "(status = ANY (ARRAY[0, 1]))"
     t.index ["account_id", "id"], name: "index_data_exports_on_account_id_and_id"
     t.index ["completed_at"], name: "index_data_exports_on_unexpired_completion", where: "(artifacts_expired_at IS NULL)"
     t.index ["initiated_by_id"], name: "index_data_exports_on_initiated_by_id"
@@ -1439,6 +1483,22 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.index ["group_contact_id"], name: "index_group_members_on_group_contact_id"
   end
 
+  create_table "group_message_contents", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "group_contact_id", null: false
+    t.string "source_id", null: false
+    t.text "content"
+    t.text "processed_message_content"
+    t.bigint "attachments_message_id"
+    t.bigint "edited_at"
+    t.text "previous_content"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_group_message_contents_on_account_id"
+    t.index ["content"], name: "index_group_message_contents_on_content", opclass: :gin_trgm_ops, using: :gin
+    t.index ["group_contact_id", "source_id"], name: "index_group_message_contents_on_group_contact_id_and_source_id", unique: true
+  end
+
   create_table "inbox_assignment_policies", force: :cascade do |t|
     t.bigint "inbox_id", null: false
     t.bigint "assignment_policy_id", null: false
@@ -1508,7 +1568,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.integer "reopen_owner", default: 0, null: false
     t.integer "reopen_owner_window_hours"
     t.boolean "restrict_assignment_to_working_hours", default: false, null: false
+    t.datetime "whatsapp_groups_auto_show_since"
+    t.boolean "whatsapp_groups_system", default: false, null: false
     t.index ["account_id"], name: "index_inboxes_on_account_id"
+    t.index ["account_id"], name: "index_inboxes_on_account_id_whatsapp_groups_system", unique: true, where: "whatsapp_groups_system"
     t.index ["channel_id", "channel_type"], name: "index_inboxes_on_channel_id_and_channel_type"
     t.index ["portal_id"], name: "index_inboxes_on_portal_id"
   end
@@ -1534,6 +1597,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.jsonb "settings", default: {}
+    t.text "shopify_refresh_token"
   end
 
   create_table "internal_chat_categories", force: :cascade do |t|
@@ -1762,7 +1826,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.jsonb "additional_attributes", default: {}
     t.text "processed_message_content"
     t.jsonb "sentiment", default: {}
+    t.bigint "sent_via_inbox_id"
+    t.bigint "group_message_content_id"
     t.index "((additional_attributes -> 'campaign_id'::text))", name: "index_messages_on_additional_attributes_campaign_id", using: :gin
+    t.index "((((content_attributes #>> '{}'::text[]))::jsonb ->> 'pending_source_id'::text))", name: "index_messages_on_sent_via_pending_source_id", where: "(sent_via_inbox_id IS NOT NULL)"
     t.index ["account_id", "content_type", "created_at"], name: "idx_messages_account_content_created"
     t.index ["account_id", "created_at", "message_type"], name: "index_messages_on_account_created_type"
     t.index ["account_id", "created_at"], name: "index_messages_on_handled_conversations", where: "((message_type = 1) AND (private = false) AND (((((content_attributes #>> '{}'::text[]))::jsonb ->> 'is_reaction'::text) = 'true'::text) IS NOT TRUE) AND (COALESCE((((content_attributes #>> '{}'::text[]))::jsonb ->> 'automation_rule_id'::text), ''::text) = ''::text) AND (COALESCE((additional_attributes ->> 'campaign_id'::text), ''::text) = ''::text) AND (((sender_type)::text = 'User'::text) OR (COALESCE((((content_attributes #>> '{}'::text[]))::jsonb ->> 'external_echo'::text), ''::text) <> ALL (ARRAY[''::text, 'false'::text]))))", include: ["sender_type", "sender_id", "conversation_id", "inbox_id"]
@@ -1773,6 +1840,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.index ["conversation_id", "account_id", "message_type", "created_at"], name: "index_messages_on_conversation_account_type_created"
     t.index ["conversation_id"], name: "index_messages_on_conversation_id"
     t.index ["created_at"], name: "index_messages_on_created_at"
+    t.index ["group_message_content_id"], name: "index_messages_on_group_message_content_id", where: "(group_message_content_id IS NOT NULL)"
     t.index ["inbox_id"], name: "index_messages_on_inbox_id"
     t.index ["sender_type", "sender_id", "created_at"], name: "index_messages_on_sender_and_created"
     t.index ["sender_type", "sender_id"], name: "index_messages_on_sender_type_and_sender_id"
@@ -1878,6 +1946,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.jsonb "ssl_settings", default: {}, null: false
     t.text "custom_head_html"
     t.text "custom_body_html"
+    t.string "password_digest"
     t.index ["channel_web_widget_id"], name: "index_portals_on_channel_web_widget_id"
     t.index ["custom_domain"], name: "index_portals_on_custom_domain", unique: true
     t.index ["slug"], name: "index_portals_on_slug", unique: true
@@ -1905,6 +1974,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "hold_on_reply", default: false, null: false
+    t.bigint "sent_via_inbox_id"
     t.index ["account_id", "status"], name: "idx_recurring_sched_msgs_on_account_status"
     t.index ["account_id"], name: "index_recurring_scheduled_messages_on_account_id"
     t.index ["author_type", "author_id"], name: "index_recurring_scheduled_messages_on_author"
@@ -1977,6 +2047,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.datetime "updated_at", null: false
     t.bigint "recurring_scheduled_message_id"
     t.boolean "hold_on_reply", default: false, null: false
+    t.bigint "sent_via_inbox_id"
+    t.string "failure_reason"
     t.index ["account_id", "status"], name: "index_scheduled_messages_on_account_id_and_status"
     t.index ["account_id"], name: "index_scheduled_messages_on_account_id"
     t.index ["author_type", "author_id", "status"], name: "idx_on_author_type_author_id_status_6997d67ef6"
@@ -2160,6 +2232,19 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
     t.index ["account_id", "url"], name: "index_webhooks_on_account_id_and_url", unique: true
   end
 
+  create_table "whatsapp_group_replica_migrations", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "group_contact_id", null: false
+    t.bigint "system_conversation_ids", default: [], null: false, array: true
+    t.bigint "replica_conversation_ids", default: [], null: false, array: true
+    t.bigint "copied_through_message_id"
+    t.datetime "migrated_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_whatsapp_group_replica_migrations_on_account_id"
+    t.index ["group_contact_id"], name: "index_whatsapp_group_replica_migrations_on_group_contact_id", unique: true
+  end
+
   create_table "working_hours", force: :cascade do |t|
     t.bigint "inbox_id"
     t.bigint "account_id"
@@ -2191,6 +2276,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_161523) do
   add_foreign_key "conversation_monitor_work_items", "conversations", on_delete: :cascade
   add_foreign_key "conversation_monitors", "accounts", on_delete: :cascade
   add_foreign_key "conversation_monitors", "users", on_delete: :nullify
+  add_foreign_key "data_export_batches", "data_exports", on_delete: :cascade
   add_foreign_key "data_exports", "accounts"
   add_foreign_key "data_exports", "users", column: "initiated_by_id", on_delete: :nullify
   add_foreign_key "group_members", "contacts"

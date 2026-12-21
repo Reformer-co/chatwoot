@@ -1,39 +1,8 @@
 # pre-build stage
 FROM node:24.22.1-alpine as node
 # The WhatsApp connector Sidekiq runs unless WHATSAPP_CONNECTOR_ENABLED=false (see
-# docker/entrypoints/helpers/whatsapp_connector.rb).
-#
-# Reformer & Co.: built here instead of taken from ghcr.io/fazer-ai/whatsapp-connector:1.2.0
-# (see REFORMER.md, "Conector do WhatsApp"). Since 2026-12-07 WhatsApp refuses that build
-# with "Client outdated (405)": its whatsmeow announces web version 2.3000.1045649367. This is
-# the same v1.2.0 source with only that number raised to the one current whatsmeow sends.
-# Remove the stage and go back to the published image as soon as fazer.ai pins a connector
-# newer than 1.2.0, which is where a sync with fazer.ai conflicts on purpose.
-#
-# Built on the build machine's own platform and cross-compiled, so the arm64 image does
-# not compile Go under emulation.
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS whatsapp-connector
-ARG TARGETOS
-ARG TARGETARCH
-ARG WHATSAPP_CONNECTOR_REF=v1.2.0
-ARG WA_VERSION_FROM=1045649367
-ARG WA_VERSION_TO=1054751086
-RUN apk add --no-cache git \
-  && git clone --depth 1 --branch "$WHATSAPP_CONNECTOR_REF" https://github.com/fazer-ai/whatsapp-connector /src
-WORKDIR /src
-# whatsmeow comes from the module cache, pinned by the connector's go.sum, and is vendored
-# next to meowcaller with the one-number change; the build fails if that line is not there.
-RUN go mod download go.mau.fi/whatsmeow \
-  && cp -r "$(go list -m -f '{{.Dir}}' go.mau.fi/whatsmeow)" third_party/whatsmeow \
-  && chmod -R u+w third_party/whatsmeow \
-  && sed -i "s/WAVersionContainer{2, 3000, $WA_VERSION_FROM}/WAVersionContainer{2, 3000, $WA_VERSION_TO}/" \
-       third_party/whatsmeow/store/clientpayload.go \
-  && grep -q "WAVersionContainer{2, 3000, $WA_VERSION_TO}" third_party/whatsmeow/store/clientpayload.go \
-  && go mod edit -replace go.mau.fi/whatsmeow=./third_party/whatsmeow \
-  && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build \
-       -trimpath \
-       -ldflags "-s -w -X github.com/fazer-ai/whatsapp-connector/internal/app.Version=${WHATSAPP_CONNECTOR_REF#v}-reformer.wa${WA_VERSION_TO}" \
-       -o /connector ./cmd/connector
+# docker/entrypoints/helpers/whatsapp_connector.rb). Pinned, and moved by Dependabot.
+FROM ghcr.io/fazer-ai/whatsapp-connector:1.3.0 AS whatsapp-connector
 # The official enterprise/ for VERSION_CW, and the hash of its tree. The image never ships
 # that tree: the hash is what docker/entrypoints/helpers/enterprise.sh checks the copy it
 # downloads at boot against, and the tree itself only feeds the asset build below.
@@ -52,6 +21,23 @@ RUN if [ "$RAILS_ENV" = "production" ]; then \
   rm -rf /usr/local/lib/node_modules/* \
   && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack; \
   fi
+
+FROM ruby:3.4.13-alpine3.23 AS libvips
+ARG LIBVIPS_VERSION=8.18.7
+ARG LIBVIPS_SHA256=5baaead3b0bb20ffdb9e9ff09aa9fda08620923df77b63b436654cb5e0b3bf94
+RUN apk add --no-cache build-base meson pkgconf curl xz \
+  glib-dev expat-dev libjpeg-turbo-dev libspng-dev libwebp-dev tiff-dev cgif-dev \
+  libexif-dev lcms2-dev libimagequant-dev highway-dev \
+  && curl -fsSL "https://github.com/libvips/libvips/releases/download/v${LIBVIPS_VERSION}/vips-${LIBVIPS_VERSION}.tar.xz" -o /tmp/vips.tar.xz \
+  && echo "${LIBVIPS_SHA256}  /tmp/vips.tar.xz" | sha256sum -c - \
+  && tar -xf /tmp/vips.tar.xz -C /tmp \
+  && meson setup /tmp/vips-build "/tmp/vips-${LIBVIPS_VERSION}" --prefix=/usr/local --libdir=lib \
+    --buildtype=release -Db_ndebug=true -Dauto_features=disabled -Dintrospection=disabled -Dcplusplus=false -Dmodules=disabled \
+    -Dzlib=enabled -Djpeg=enabled -Dspng=enabled -Dwebp=enabled -Dtiff=enabled -Dcgif=enabled -Dexif=enabled \
+    -Dlcms=enabled -Dimagequant=enabled -Dhighway=enabled \
+  && meson compile -C /tmp/vips-build \
+  && DESTDIR=/libvips meson install --strip -C /tmp/vips-build \
+  && rm -rf /libvips/usr/local/include /libvips/usr/local/share /libvips/usr/local/lib/pkgconfig
 
 FROM ruby:3.4.13-alpine3.23 AS pre-builder
 
@@ -115,7 +101,9 @@ COPY Gemfile Gemfile.lock ./
 # https://github.com/googleapis/google-cloud-ruby/issues/13306
 # adding xz as nokogiri was failing to build libxml
 # https://github.com/chatwoot/chatwoot/issues/4045
-RUN apk update && apk add --no-cache build-base musl ruby-full ruby-dev gcc make musl-dev openssl openssl-dev g++ linux-headers xz vips
+COPY --from=libvips /libvips/usr/local/ /usr/local/
+RUN apk update && apk add --no-cache build-base musl ruby-full ruby-dev gcc make musl-dev openssl openssl-dev g++ linux-headers xz \
+  glib expat libjpeg-turbo libspng libwebp libwebpmux libwebpdemux tiff cgif libexif lcms2 libimagequant libhwy
 RUN bundle config set --local force_ruby_platform true
 
 # Do not install development or test gems in production
@@ -154,8 +142,8 @@ RUN mkdir -p /app/log
 
 # generate production assets if production environment
 RUN if [ "$RAILS_ENV" = "production" ]; then \
-  SECRET_KEY_BASE=precompile_placeholder RAILS_LOG_TO_STDOUT=enabled bundle exec rake assets:precompile \
-  && rm -rf spec tests node_modules tmp/cache enterprise \
+  SECRET_KEY_BASE_DUMMY=1 RAILS_LOG_TO_STDOUT=enabled bundle exec rake assets:precompile \
+  && rm -rf spec tests node_modules tmp/cache tmp/local_secret.txt enterprise \
   && ln -s tmp/cw-enterprise enterprise; \
   fi
 
@@ -193,6 +181,8 @@ ARG RAILS_ENV=production
 ENV RAILS_ENV ${RAILS_ENV}
 ENV BUNDLE_PATH="/gems"
 
+COPY --from=libvips /libvips/usr/local/ /usr/local/
+
 # apk upgrade picks up Alpine security fixes released after the base image
 RUN apk update && apk upgrade --no-cache && apk add --no-cache \
   build-base \
@@ -201,7 +191,7 @@ RUN apk update && apk upgrade --no-cache && apk add --no-cache \
   postgresql-client \
   imagemagick \
   git \
-  vips \
+  glib expat libjpeg-turbo libspng libwebp libwebpmux libwebpdemux tiff cgif libexif lcms2 libimagequant libhwy \
   ffmpeg \
   curl \
   && gem install bundler -v "$BUNDLER_VERSION"
